@@ -7,7 +7,7 @@ from aiogram import Bot
 
 from core.config import settings
 from database import crud
-from schemas.team import TeamCreate, TeamRead
+from schemas.team import TeamCreate, TeamRead, ManualTeamCreate
 
 
 async def register_team(data: TeamCreate) -> TeamRead | None:
@@ -19,6 +19,22 @@ async def register_team(data: TeamCreate) -> TeamRead | None:
         raise RegistrationClosedError('Достигнут лимит команд')
 
     team = await crud.create_team(data)
+    if team is None:
+        return None
+    return TeamRead.model_validate(team)
+
+
+async def admin_add_team(data: ManualTeamCreate, added_by: int) -> TeamRead | None:
+    """
+    Ручное добавление команды админом (по тем же полям, что и у самостоятельной регистрации).
+    None — дубликат по телефону/названию команды.
+    Команда помечается is_manual=True — рассылки/запросы подтверждения её пропускают,
+    т.к. бот с этим человеком никогда не переписывался и не может писать первым.
+    """
+    if settings.MAX_TEAMS and (await crud.get_stats())['total'] >= settings.MAX_TEAMS:
+        raise RegistrationClosedError('Достигнут лимит команд')
+
+    team = await crud.create_team_manual(data, added_by=added_by)
     if team is None:
         return None
     return TeamRead.model_validate(team)
@@ -39,6 +55,10 @@ async def send_confirmation_requests(bot: Bot) -> int:
     teams = await crud.get_unconfirmed_teams()
     sent = 0
     for team in teams:
+        if team.telegram_id is None:
+            # Внесена вручную админом — боту с этим человеком писать нельзя,
+            # реального диалога с ним никогда не было.
+            continue
         try:
             msg = await bot.send_message(
                 chat_id=team.telegram_id,
@@ -75,16 +95,28 @@ async def decline_participation(telegram_id: int, bot: Bot, chat_id: int, msg_id
     return await crud.delete_team(telegram_id)
 
 
-async def broadcast(bot: Bot, text: str) -> tuple[int, int]:
-    """Рассылает текст всем командам. Возвращает (sent, failed)."""
+async def broadcast(bot: Bot, text: str) -> tuple[int, list[tuple[str, str]]]:
+    """Рассылает текст всем командам.
+
+    Возвращает (sent, failed), где failed — список (название_команды, причина).
+    Причины: Telegram сообщает точный текст ошибки (например, "bot was
+    blocked by the user" или "user is deactivated") — раньше это молча
+    проглатывалось, из-за чего не было понятно, кому и почему не дошло.
+
+    Команды, внесённые админом вручную (telegram_id=None), в рассылку не
+    попадают вовсе — боту им физически некуда писать, это не ошибка.
+    """
     teams = await crud.get_all_teams()
-    sent = failed = 0
+    sent = 0
+    failed: list[tuple[str, str]] = []
     for team in teams:
+        if team.telegram_id is None:
+            continue
         try:
             await bot.send_message(team.telegram_id, text, parse_mode='HTML')
             sent += 1
-        except Exception:
-            failed += 1
+        except Exception as e:
+            failed.append((team.team_name, str(e)))
     return sent, failed
 
 
@@ -108,6 +140,7 @@ def build_excel(teams) -> bytes:
         'Телефон',
         'Telegram',
         'Подтверждено',
+        'Внесено вручную',
     ]
     header_font = Font(bold=True, color='FFFFFF')
     header_fill = PatternFill('solid', fgColor='1F6AA5')
@@ -130,6 +163,7 @@ def build_excel(teams) -> bytes:
                 t.phone,
                 f'@{t.tg_username}' if t.tg_username else '—',
                 '✅ Да' if t.confirmed else '❌ Нет',
+                '✍️ Да' if t.is_manual else '—',
             ]
         )
 

@@ -29,6 +29,7 @@ def admin_panel_keyboard() -> InlineKeyboardMarkup:
             ],
             [InlineKeyboardButton(text='📥 Скачать Excel', callback_data='admin_export_excel')],
             [InlineKeyboardButton(text='🔍 Найти команду', callback_data='admin_search')],
+            [InlineKeyboardButton(text='➕ Добавить команду вручную', callback_data='admin_add_manual')],
             [InlineKeyboardButton(text='🗑 Удалить команду', callback_data='admin_delete_team')],
         ]
     )

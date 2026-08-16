@@ -1,12 +1,12 @@
 """Весь доступ к БД — только отсюда. Никакого SQLAlchemy снаружи."""
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models import Team
 from database.session import Session
-from schemas.team import TeamCreate
+from schemas.team import TeamCreate, ManualTeamCreate
 
 
 async def _get_by(field, value, session: AsyncSession) -> Team | None:
@@ -90,6 +90,31 @@ async def create_team(team: TeamCreate) -> Team | None:
             return None
 
         obj = Team(**team.model_dump())
+        s.add(obj)
+        try:
+            await s.commit()
+        except IntegrityError:
+            await s.rollback()
+            return None
+        await s.refresh(obj)
+        return obj
+
+
+async def create_team_manual(team: ManualTeamCreate, added_by: int) -> Team | None:
+    """Ручное добавление команды админом. None — если нарушена уникальность.
+
+    telegram_id обычно None (реальный ID неизвестен, боту он никогда не писал),
+    поэтому проверяем на дубли только по телефону/названию команды.
+    """
+    async with Session() as s:
+        conditions = [Team.phone == team.phone, Team.team_name == team.team_name]
+        if team.telegram_id is not None:
+            conditions.append(Team.telegram_id == team.telegram_id)
+        clash = await s.execute(select(Team).where(or_(*conditions)))
+        if clash.scalar_one_or_none():
+            return None
+
+        obj = Team(**team.model_dump(), is_manual=True, added_by=added_by)
         s.add(obj)
         try:
             await s.commit()
