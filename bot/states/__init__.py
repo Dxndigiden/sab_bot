@@ -1,4 +1,4 @@
-from aiogram.fsm.state import StatesGroup, State
+from aiogram.fsm.state import State, StatesGroup
 
 
 class RegistrationState(StatesGroup):
@@ -11,12 +11,10 @@ class RegistrationState(StatesGroup):
 
 
 class AdminState(StatesGroup):
-    broadcast_text = State()  # ждём текст рассылки
-    search_query = State()  # ждём поисковый запрос
-    delete_confirm = State()  # ждём выбора команды для удаления
+    broadcast_text = State()
+    search_query = State()
+    delete_confirm = State()
 
-    # Ручное добавление команды админом — та же анкета, что и при самостоятельной
-    # регистрации, но без обмена сообщениями с ботом от лица участника.
     manual_phone = State()
     manual_team_name = State()
     manual_captain_name = State()

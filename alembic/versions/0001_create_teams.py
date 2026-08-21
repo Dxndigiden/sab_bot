@@ -1,13 +1,8 @@
-"""create teams table
-
-Revision ID: 0001
-Revises:
-Create Date: 2026-03-11
-"""
-
 from typing import Sequence, Union
-from alembic import op
+
 import sqlalchemy as sa
+
+from alembic import op
 
 revision: str = '0001'
 down_revision: Union[str, None] = None
@@ -27,7 +22,9 @@ def upgrade() -> None:
         sa.Column('player2', sa.String(50), nullable=False),
         sa.Column('player3', sa.String(50), nullable=False),
         sa.Column('substitute', sa.String(50), nullable=False),
-        sa.Column('confirmed', sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column(
+            'confirmed', sa.Boolean(), nullable=False, server_default=sa.false()
+        ),
         sa.Column('confirm_msg_id', sa.Integer(), nullable=True),
         sa.UniqueConstraint('telegram_id', name='uq_teams_telegram_id'),
         sa.UniqueConstraint('phone', name='uq_teams_phone'),

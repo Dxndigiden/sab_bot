@@ -1,22 +1,18 @@
-"""Локальный запуск через polling. В прод не идёт — только для разработки."""
-
 import asyncio
-import sys
 import os
+import sys
 
-from loguru import logger
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from loguru import logger
 
 from bot.bot import bot
-from bot.handlers import start, registration, confirmation, admin
-from database.session import init_db, close_engine
-
-# ── логгинг ───────────────────────────────────────────────────────────────────
+from bot.handlers import admin, confirmation, registration, start
+from database.session import close_engine, init_db
 
 os.makedirs('logs', exist_ok=True)
 
-logger.remove()  # убираем дефолтный stderr-хендлер
+logger.remove()
 
 logger.add(
     sys.stdout,
@@ -39,9 +35,6 @@ logger.add(
 )
 
 
-# ── main ──────────────────────────────────────────────────────────────────────
-
-
 async def main() -> None:
     await init_db()
     logger.info('База данных инициализирована')
@@ -56,7 +49,9 @@ async def main() -> None:
     logger.info('Бот запущен: @{} (id={})', me.username, me.id)
 
     try:
-        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+        await dp.start_polling(
+            bot, allowed_updates=dp.resolve_used_update_types()
+        )
     finally:
         await close_engine()
         await bot.session.close()

@@ -1,23 +1,23 @@
-"""
-CRUD-тесты на in-memory SQLite.
-"""
-
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from database.models import Base, Team
-from schemas.team import TeamCreate
 
 
 @pytest_asyncio.fixture
 async def session():
-    """In-memory SQLite, таблицы пересоздаются на каждый тест."""
     engine = create_async_engine('sqlite+aiosqlite:///:memory:', future=True)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+    factory = async_sessionmaker(
+        bind=engine, class_=AsyncSession, expire_on_commit=False
+    )
     async with factory() as s:
         yield s
 
@@ -62,7 +62,7 @@ async def test_unique_telegram_id(session):
     await _add(session, telegram_id=111, team_name='А', phone='+70000000001')
     t2 = _team(telegram_id=111, team_name='Б', phone='+70000000002')
     session.add(t2)
-    with pytest.raises(Exception):  # IntegrityError
+    with pytest.raises(Exception):
         await session.commit()
 
 
@@ -77,7 +77,9 @@ async def test_unique_phone(session):
 
 @pytest.mark.asyncio
 async def test_unique_team_name(session):
-    await _add(session, telegram_id=111, team_name='Балтика', phone='+70000000001')
+    await _add(
+        session, telegram_id=111, team_name='Балтика', phone='+70000000001'
+    )
     t2 = _team(telegram_id=222, team_name='Балтика', phone='+70000000002')
     session.add(t2)
     with pytest.raises(Exception):

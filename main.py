@@ -1,8 +1,3 @@
-"""
-Cloud entrypoint — Yandex Cloud Functions / SourceCraft webhook.
-Каждый вызов = один апдейт от Telegram.
-"""
-
 import json
 import logging
 
@@ -11,7 +6,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import Update
 
 from bot.bot import bot
-from bot.handlers import start, registration, confirmation, admin
+from bot.handlers import admin, confirmation, registration, start
 from database.session import init_db
 
 log = logging.getLogger(__name__)

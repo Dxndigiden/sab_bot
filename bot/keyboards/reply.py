@@ -1,17 +1,21 @@
-from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from aiogram.types import (
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+)
 
 
 def phone_keyboard() -> ReplyKeyboardMarkup:
-    """Единственная кнопка — шаринг контакта. После нажатия исчезает."""
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text='📱 Отправить номер', request_contact=True)]],
+        keyboard=[
+            [KeyboardButton(text='📱 Отправить номер', request_contact=True)]
+        ],
         resize_keyboard=True,
         one_time_keyboard=True,
     )
 
 
 def main_menu(is_admin: bool, can_register: bool) -> ReplyKeyboardMarkup:
-    """Главное меню. Кнопки появляются по роли и статусу регистрации."""
     rows = []
     if can_register:
         rows.append([KeyboardButton(text='📝 Регистрация')])
@@ -23,7 +27,6 @@ def main_menu(is_admin: bool, can_register: bool) -> ReplyKeyboardMarkup:
 
 
 def registered_menu() -> ReplyKeyboardMarkup:
-    """Меню для уже зарегистрированного пользователя."""
     return ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text='📋 Моя команда')]],
         resize_keyboard=True,

@@ -1,8 +1,3 @@
-"""
-Хендлер confirm_yes / confirm_no — приходит от участников.
-Сообщение с кнопками удаляется после ответа, повторное нажатие не сработает.
-"""
-
 from aiogram import Router
 from aiogram.types import CallbackQuery
 from loguru import logger
@@ -35,7 +30,9 @@ async def handle_confirmation(callback: CallbackQuery) -> None:
 
     if callback.data == 'confirm_yes':
         await confirm_participation(user_id, callback.bot, chat_id, msg_id)
-        logger.info("Участие подтверждено: '{}' (user_id={})", team.team_name, user_id)
+        logger.info(
+            "Участие подтверждено: '{}' (user_id={})", team.team_name, user_id
+        )
         await callback.bot.send_message(
             chat_id,
             '✅ <b>Участие подтверждено!</b>\n\nДо встречи на турнире 🏀',
@@ -43,7 +40,9 @@ async def handle_confirmation(callback: CallbackQuery) -> None:
         )
     else:
         await decline_participation(user_id, callback.bot, chat_id, msg_id)
-        logger.info("Отказ от участия: '{}' (user_id={})", team.team_name, user_id)
+        logger.info(
+            "Отказ от участия: '{}' (user_id={})", team.team_name, user_id
+        )
         await callback.bot.send_message(
             chat_id,
             '❌ Вы отказались от участия.\nВаша заявка удалена.',

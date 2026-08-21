@@ -1,3 +1,3 @@
-from . import start, registration, confirmation, admin
+from . import admin, confirmation, registration, start
 
 __all__ = ['start', 'registration', 'confirmation', 'admin']

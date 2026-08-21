@@ -1,27 +1,26 @@
-"""
-Админ-панель: статистика, рассылка, запрос подтверждений,
-экспорт Excel, поиск команды, удаление команды.
-Доступ — только по ADMIN_IDS из config.
-"""
-
 import re
 
-from aiogram import Router, F
+from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, CallbackQuery, BufferedInputFile
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from loguru import logger
 
 from bot.keyboards import admin_panel_keyboard, delete_team_keyboard
 from bot.states import AdminState
 from core.config import settings
-from database.crud import get_all_teams, get_stats, search_teams, delete_team_by_id
+from database.crud import (
+    delete_team_by_id,
+    get_all_teams,
+    get_stats,
+    search_teams,
+)
 from schemas.team import ManualTeamCreate
 from services.team_service import (
-    broadcast,
-    send_confirmation_requests,
-    build_excel,
-    admin_add_team,
     RegistrationClosedError,
+    admin_add_team,
+    broadcast,
+    build_excel,
+    send_confirmation_requests,
 )
 
 router = Router()
@@ -66,11 +65,15 @@ async def admin_stats(callback: CallbackQuery) -> None:
 
 
 @router.callback_query(F.data == 'admin_broadcast')
-async def admin_broadcast_start(callback: CallbackQuery, state: FSMContext) -> None:
+async def admin_broadcast_start(
+    callback: CallbackQuery, state: FSMContext
+) -> None:
     if not _is_admin(callback.from_user.id):
         return await callback.answer('Нет доступа', show_alert=True)
     await state.set_state(AdminState.broadcast_text)
-    await callback.message.answer('✏️ Введите сообщение для рассылки всем командам:')
+    await callback.message.answer(
+        '✏️ Введите сообщение для рассылки всем командам:'
+    )
     await callback.answer()
 
 
@@ -82,7 +85,9 @@ async def admin_broadcast_send(message: Message, state: FSMContext) -> None:
     sent, failed = await broadcast(message.bot, message.text)
     logger.info(
         'Рассылка: отправлено={}, не доставлено={} (admin={})',
-        sent, len(failed), message.from_user.id,
+        sent,
+        len(failed),
+        message.from_user.id,
     )
     result_text = (
         f'📢 <b>Рассылка завершена</b>\n\n'
@@ -103,7 +108,9 @@ async def admin_request_confirm(callback: CallbackQuery) -> None:
     await callback.answer('Отправляю запросы…')
     sent = await send_confirmation_requests(callback.bot)
     logger.info(
-        'Запросы подтверждения отправлены: {} команд (admin={})', sent, callback.from_user.id
+        'Запросы подтверждения отправлены: {} команд (admin={})',
+        sent,
+        callback.from_user.id,
     )
     await callback.message.answer(
         f'📩 Запрос подтверждения отправлен <b>{sent}</b> командам.\n'
@@ -122,17 +129,27 @@ async def admin_export_excel(callback: CallbackQuery) -> None:
         return
     xlsx_bytes = build_excel(teams)
     file = BufferedInputFile(file=xlsx_bytes, filename='teams.xlsx')
-    logger.info('Excel выгружен: {} команд (admin={})', len(teams), callback.from_user.id)
-    await callback.message.answer_document(file, caption=f'📊 Команд в базе: {len(teams)}')
+    logger.info(
+        'Excel выгружен: {} команд (admin={})',
+        len(teams),
+        callback.from_user.id,
+    )
+    await callback.message.answer_document(
+        file, caption=f'📊 Команд в базе: {len(teams)}'
+    )
     await callback.answer()
 
 
 @router.callback_query(F.data == 'admin_search')
-async def admin_search_start(callback: CallbackQuery, state: FSMContext) -> None:
+async def admin_search_start(
+    callback: CallbackQuery, state: FSMContext
+) -> None:
     if not _is_admin(callback.from_user.id):
         return await callback.answer('Нет доступа', show_alert=True)
     await state.set_state(AdminState.search_query)
-    await callback.message.answer('🔍 Введите название команды или имя капитана:')
+    await callback.message.answer(
+        '🔍 Введите название команды или имя капитана:'
+    )
     await callback.answer()
 
 
@@ -182,25 +199,34 @@ async def admin_delete_team_confirm(callback: CallbackQuery) -> None:
     team_id = int(callback.data.removeprefix('delete_team_'))
     deleted = await delete_team_by_id(team_id)
     if deleted:
-        logger.info('Команда id={} удалена админом (admin={})', team_id, callback.from_user.id)
+        logger.info(
+            'Команда id={} удалена админом (admin={})',
+            team_id,
+            callback.from_user.id,
+        )
         await callback.answer('✅ Команда удалена.', show_alert=True)
     else:
-        await callback.answer('⚠️ Команда не найдена — возможно, уже удалена.', show_alert=True)
+        await callback.answer(
+            '⚠️ Команда не найдена — возможно, уже удалена.', show_alert=True
+        )
     teams = await get_all_teams()
     if teams:
-        await callback.message.edit_reply_markup(reply_markup=delete_team_keyboard(teams))
+        await callback.message.edit_reply_markup(
+            reply_markup=delete_team_keyboard(teams)
+        )
     else:
         await callback.message.edit_text('✅ Все команды удалены.')
 
 
 @router.callback_query(F.data == 'admin_add_manual')
-async def admin_add_manual_start(callback: CallbackQuery, state: FSMContext) -> None:
+async def admin_add_manual_start(
+    callback: CallbackQuery, state: FSMContext
+) -> None:
     if not _is_admin(callback.from_user.id):
         return await callback.answer('Нет доступа', show_alert=True)
     await state.set_state(AdminState.manual_phone)
     await callback.message.answer(
         '➕ <b>Ручное добавление команды</b>\n\n'
-        'Заполним ту же анкету, что и при обычной регистрации.\n'
         'В любой момент отправьте /cancel, чтобы отменить.\n\n'
         '📱 Введите <b>номер телефона</b> капитана (в любом формате):',
         parse_mode='HTML',
@@ -222,11 +248,15 @@ async def admin_manual_phone(message: Message, state: FSMContext) -> None:
         return
     phone = (message.text or '').strip()
     if not (5 <= len(phone) <= 20):
-        await message.answer('⚠️ Похоже на некорректный номер. Введите телефон ещё раз:')
+        await message.answer(
+            '⚠️ Похоже на некорректный номер. Введите телефон ещё раз:'
+        )
         return
     await state.update_data(phone=phone)
     await state.set_state(AdminState.manual_team_name)
-    await message.answer('✏️ Введите <b>название команды</b>:', parse_mode='HTML')
+    await message.answer(
+        '✏️ Введите <b>название команды</b>:', parse_mode='HTML'
+    )
 
 
 @router.message(AdminState.manual_team_name)
@@ -235,12 +265,15 @@ async def admin_manual_team_name(message: Message, state: FSMContext) -> None:
         return
     name = (message.text or '').strip()
     if not (2 <= len(name) <= 50):
-        await message.answer('⚠️ Название должно быть от 2 до 50 символов. Введите ещё раз:')
+        await message.answer(
+            '⚠️ Название должно быть от 2 до 50 символов. Введите ещё раз:'
+        )
         return
     await state.update_data(team_name=name)
     await state.set_state(AdminState.manual_captain_name)
     await message.answer(
-        '👤 Введите <b>имя и фамилию капитана</b> (2–3 слова на русском):', parse_mode='HTML'
+        '👤 Введите <b>имя и фамилию капитана</b> (2–3 слова на русском):',
+        parse_mode='HTML',
     )
 
 
@@ -255,7 +288,9 @@ async def _manual_player_step(
         return
     value = (message.text or '').strip()
     if not _RU_NAME.match(value):
-        await message.answer('⚠️ Введите 2 или 3 слова на русском языке.\nНапример: Иван Иванов')
+        await message.answer(
+            '⚠️ Введите 2 или 3 слова на русском языке.\nНапример: Иван Иванов'
+        )
         return
     await state.update_data({field: value})
     await state.set_state(next_state)
@@ -265,7 +300,10 @@ async def _manual_player_step(
 @router.message(AdminState.manual_captain_name)
 async def admin_manual_captain(message: Message, state: FSMContext) -> None:
     await _manual_player_step(
-        message, state, 'captain_name', AdminState.manual_player2,
+        message,
+        state,
+        'captain_name',
+        AdminState.manual_player2,
         '👥 Введите <b>имя и фамилию Игрока 2</b>:',
     )
 
@@ -273,7 +311,10 @@ async def admin_manual_captain(message: Message, state: FSMContext) -> None:
 @router.message(AdminState.manual_player2)
 async def admin_manual_player2(message: Message, state: FSMContext) -> None:
     await _manual_player_step(
-        message, state, 'player2', AdminState.manual_player3,
+        message,
+        state,
+        'player2',
+        AdminState.manual_player3,
         '👥 Введите <b>имя и фамилию Игрока 3</b>:',
     )
 
@@ -281,7 +322,10 @@ async def admin_manual_player2(message: Message, state: FSMContext) -> None:
 @router.message(AdminState.manual_player3)
 async def admin_manual_player3(message: Message, state: FSMContext) -> None:
     await _manual_player_step(
-        message, state, 'player3', AdminState.manual_substitute,
+        message,
+        state,
+        'player3',
+        AdminState.manual_substitute,
         '🔄 Введите <b>имя и фамилию запасного игрока</b>:',
     )
 
@@ -292,7 +336,9 @@ async def admin_manual_substitute(message: Message, state: FSMContext) -> None:
         return
     value = (message.text or '').strip()
     if not _RU_NAME.match(value):
-        await message.answer('⚠️ Введите 2 или 3 слова на русском языке.\nНапример: Иван Иванов')
+        await message.answer(
+            '⚠️ Введите 2 или 3 слова на русском языке.\nНапример: Иван Иванов'
+        )
         return
     await state.update_data(substitute=value)
     await state.set_state(AdminState.manual_tg_username)
@@ -325,7 +371,9 @@ async def admin_manual_finish(message: Message, state: FSMContext) -> None:
     try:
         team = await admin_add_team(payload, added_by=message.from_user.id)
     except RegistrationClosedError:
-        await message.answer('😔 Достигнут лимит команд — сначала увеличьте MAX_TEAMS.')
+        await message.answer(
+            '😔 Достигнут лимит команд — сначала увеличьте MAX_TEAMS.'
+        )
         await state.clear()
         return
 
@@ -338,7 +386,9 @@ async def admin_manual_finish(message: Message, state: FSMContext) -> None:
         return
 
     logger.info(
-        "Команда добавлена вручную: '{}' (admin={})", team.team_name, message.from_user.id
+        "Команда добавлена вручную: '{}' (admin={})",
+        team.team_name,
+        message.from_user.id,
     )
     await message.answer(
         f'✅ <b>Команда добавлена вручную</b>\n\n'

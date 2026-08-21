@@ -1,7 +1,7 @@
 import re
+
 from pydantic import BaseModel, Field, field_validator
 
-# 2 или 3 слова на русском, любой регистр
 _RU_NAME = re.compile(r'^([а-яёА-ЯЁ]+ ){1,2}[а-яёА-ЯЁ]+$')
 
 
@@ -50,8 +50,6 @@ class TeamRead(BaseModel):
 
 
 class ManualTeamCreate(BaseModel):
-    """Ручное добавление админом — telegram_id не известен (бот не сможет писать этой команде)."""
-
     telegram_id: int | None = None
     tg_username: str | None = None
     phone: str = Field(min_length=5, max_length=20)

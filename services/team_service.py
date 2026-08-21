@@ -1,21 +1,15 @@
-"""
-Бизнес-логика бота — между хендлерами и CRUD.
-Хендлеры только принимают апдейты и вызывают сервисы.
-"""
-
 from aiogram import Bot
 
 from core.config import settings
 from database import crud
-from schemas.team import TeamCreate, TeamRead, ManualTeamCreate
+from schemas.team import ManualTeamCreate, TeamCreate, TeamRead
 
 
 async def register_team(data: TeamCreate) -> TeamRead | None:
-    """
-    Регистрирует команду. None — дубликат.
-    Если MAX_TEAMS задан и лимит достигнут — тоже None (но отдельный кейс — ниже).
-    """
-    if settings.MAX_TEAMS and (await crud.get_stats())['total'] >= settings.MAX_TEAMS:
+    if (
+        settings.MAX_TEAMS
+        and (await crud.get_stats())['total'] >= settings.MAX_TEAMS
+    ):
         raise RegistrationClosedError('Достигнут лимит команд')
 
     team = await crud.create_team(data)
@@ -24,14 +18,13 @@ async def register_team(data: TeamCreate) -> TeamRead | None:
     return TeamRead.model_validate(team)
 
 
-async def admin_add_team(data: ManualTeamCreate, added_by: int) -> TeamRead | None:
-    """
-    Ручное добавление команды админом (по тем же полям, что и у самостоятельной регистрации).
-    None — дубликат по телефону/названию команды.
-    Команда помечается is_manual=True — рассылки/запросы подтверждения её пропускают,
-    т.к. бот с этим человеком никогда не переписывался и не может писать первым.
-    """
-    if settings.MAX_TEAMS and (await crud.get_stats())['total'] >= settings.MAX_TEAMS:
+async def admin_add_team(
+    data: ManualTeamCreate, added_by: int
+) -> TeamRead | None:
+    if (
+        settings.MAX_TEAMS
+        and (await crud.get_stats())['total'] >= settings.MAX_TEAMS
+    ):
         raise RegistrationClosedError('Достигнут лимит команд')
 
     team = await crud.create_team_manual(data, added_by=added_by)
@@ -45,19 +38,13 @@ class RegistrationClosedError(Exception):
 
 
 async def send_confirmation_requests(bot: Bot) -> int:
-    """
-    Рассылает запросы подтверждения только тем, кто ещё не подтвердил.
-    Сохраняет confirm_msg_id, чтобы потом удалить сообщение.
-    Возвращает количество успешно отправленных.
-    """
+
     from bot.keyboards.inline import confirm_keyboard
 
     teams = await crud.get_unconfirmed_teams()
     sent = 0
     for team in teams:
         if team.telegram_id is None:
-            # Внесена вручную админом — боту с этим человеком писать нельзя,
-            # реального диалога с ним никогда не было.
             continue
         try:
             msg = await bot.send_message(
@@ -77,8 +64,9 @@ async def send_confirmation_requests(bot: Bot) -> int:
     return sent
 
 
-async def confirm_participation(telegram_id: int, bot: Bot, chat_id: int, msg_id: int) -> bool:
-    """Подтверждает + удаляет сообщение с кнопками."""
+async def confirm_participation(
+    telegram_id: int, bot: Bot, chat_id: int, msg_id: int
+) -> bool:
     try:
         await bot.delete_message(chat_id=chat_id, message_id=msg_id)
     except Exception:
@@ -86,8 +74,9 @@ async def confirm_participation(telegram_id: int, bot: Bot, chat_id: int, msg_id
     return await crud.confirm_team(telegram_id)
 
 
-async def decline_participation(telegram_id: int, bot: Bot, chat_id: int, msg_id: int) -> bool:
-    """Отказ = удаление команды + удаление сообщения с кнопками."""
+async def decline_participation(
+    telegram_id: int, bot: Bot, chat_id: int, msg_id: int
+) -> bool:
     try:
         await bot.delete_message(chat_id=chat_id, message_id=msg_id)
     except Exception:
@@ -96,16 +85,6 @@ async def decline_participation(telegram_id: int, bot: Bot, chat_id: int, msg_id
 
 
 async def broadcast(bot: Bot, text: str) -> tuple[int, list[tuple[str, str]]]:
-    """Рассылает текст всем командам.
-
-    Возвращает (sent, failed), где failed — список (название_команды, причина).
-    Причины: Telegram сообщает точный текст ошибки (например, "bot was
-    blocked by the user" или "user is deactivated") — раньше это молча
-    проглатывалось, из-за чего не было понятно, кому и почему не дошло.
-
-    Команды, внесённые админом вручную (telegram_id=None), в рассылку не
-    попадают вовсе — боту им физически некуда писать, это не ошибка.
-    """
     teams = await crud.get_all_teams()
     sent = 0
     failed: list[tuple[str, str]] = []
@@ -121,10 +100,10 @@ async def broadcast(bot: Bot, text: str) -> tuple[int, list[tuple[str, str]]]:
 
 
 def build_excel(teams) -> bytes:
-    """Собирает Excel-файл из списка команд, возвращает bytes."""
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment
     import io
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
 
     wb = Workbook()
     ws = wb.active
@@ -167,7 +146,6 @@ def build_excel(teams) -> bytes:
             ]
         )
 
-    # авто-ширина колонок
     for col in ws.columns:
         max_len = max((len(str(c.value or '')) for c in col), default=0)
         ws.column_dimensions[col[0].column_letter].width = max(max_len + 2, 12)

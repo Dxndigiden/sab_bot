@@ -1,12 +1,10 @@
-"""Тесты схем — валидация данных команды до БД."""
-
-import pytest
 from pydantic import ValidationError
+import pytest
+
 from schemas.team import TeamCreate, _validate_ru_name
 
 
 def _base(**overrides) -> dict:
-    """Минимально валидный payload команды."""
     data = dict(
         telegram_id=123456,
         tg_username='cap',
@@ -26,7 +24,9 @@ class TestRuNameValidator:
         assert _validate_ru_name('Иван Иванов') == 'Иван Иванов'
 
     def test_three_words_ok(self):
-        assert _validate_ru_name('Иван Иванович Иванов') == 'Иван Иванович Иванов'
+        assert (
+            _validate_ru_name('Иван Иванович Иванов') == 'Иван Иванович Иванов'
+        )
 
     def test_strips_spaces(self):
         assert _validate_ru_name('  Иван Иванов  ') == 'Иван Иванов'

@@ -1,12 +1,9 @@
-"""
-Тесты сервисного слоя — мокаем CRUD и Bot, проверяем бизнес-логику.
-"""
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
 
-from schemas.team import TeamCreate, TeamRead
-from services.team_service import build_excel, RegistrationClosedError
+from schemas.team import TeamCreate
+from services.team_service import RegistrationClosedError, build_excel
 
 
 class TestBuildExcel:
@@ -71,10 +68,15 @@ async def test_register_team_success(valid_team_data):
     mock_team.confirmed = False
 
     with (
-        patch('services.team_service.crud.create_team', new=AsyncMock(return_value=mock_team)),
+        patch(
+            'services.team_service.crud.create_team',
+            new=AsyncMock(return_value=mock_team),
+        ),
         patch(
             'services.team_service.crud.get_stats',
-            new=AsyncMock(return_value={'total': 0, 'confirmed': 0, 'pending': 0}),
+            new=AsyncMock(
+                return_value={'total': 0, 'confirmed': 0, 'pending': 0}
+            ),
         ),
         patch('services.team_service.settings') as mock_settings,
     ):
@@ -89,10 +91,15 @@ async def test_register_team_success(valid_team_data):
 @pytest.mark.asyncio
 async def test_register_team_duplicate(valid_team_data):
     with (
-        patch('services.team_service.crud.create_team', new=AsyncMock(return_value=None)),
+        patch(
+            'services.team_service.crud.create_team',
+            new=AsyncMock(return_value=None),
+        ),
         patch(
             'services.team_service.crud.get_stats',
-            new=AsyncMock(return_value={'total': 0, 'confirmed': 0, 'pending': 0}),
+            new=AsyncMock(
+                return_value={'total': 0, 'confirmed': 0, 'pending': 0}
+            ),
         ),
         patch('services.team_service.settings') as mock_settings,
     ):
@@ -108,7 +115,9 @@ async def test_register_team_limit_reached(valid_team_data):
     with (
         patch(
             'services.team_service.crud.get_stats',
-            new=AsyncMock(return_value={'total': 16, 'confirmed': 0, 'pending': 0}),
+            new=AsyncMock(
+                return_value={'total': 16, 'confirmed': 0, 'pending': 0}
+            ),
         ),
         patch('services.team_service.settings') as mock_settings,
     ):
@@ -128,7 +137,10 @@ async def test_broadcast_counts():
     bot.send_message = AsyncMock(side_effect=[None, Exception('blocked')])
 
     teams = [MagicMock(telegram_id=111), MagicMock(telegram_id=222)]
-    with patch('services.team_service.crud.get_all_teams', new=AsyncMock(return_value=teams)):
+    with patch(
+        'services.team_service.crud.get_all_teams',
+        new=AsyncMock(return_value=teams),
+    ):
         from services.team_service import broadcast
 
         sent, failed = await broadcast(bot, 'Привет!')
